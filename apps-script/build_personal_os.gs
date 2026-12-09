@@ -30,6 +30,12 @@ function createPersonalOS() {
   let dash = ss.getSheetByName("Dashboard") || ss.insertSheet("Dashboard", 0);
   let tracker = ss.getSheetByName("Tracker") || ss.insertSheet("Tracker", 1);
   let daily = ss.getSheetByName("Daily Progress") || ss.insertSheet("Daily Progress", 2);
+  let reviews = ss.getSheetByName("Reviews") || ss.insertSheet("Reviews", 3);
+  if (reviews.getLastRow() === 0) {
+    reviews.getRange(1, 1, 1, 4).setValues([["Name", "Role", "Review", "Timestamp"]])
+      .setBackground("#1A73E8").setFontColor("#FFFFFF").setFontWeight("bold");
+    reviews.setFrozenRows(1);
+  }
 
   // Remove default "Sheet1" if it exists and is not one of ours
   const sheet1 = ss.getSheetByName("Sheet1");
@@ -489,6 +495,21 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (body.type === "review") {
+      let rev = ss.getSheetByName("Reviews") || ss.insertSheet("Reviews");
+      if (rev.getLastRow() === 0) {
+        rev.getRange(1, 1, 1, 4).setValues([["Name", "Role", "Review", "Timestamp"]]);
+      }
+      const name = String(body.name || "").trim().slice(0, 80);
+      const role = String(body.role || "").trim().slice(0, 80);
+      const text = String(body.text || "").trim().slice(0, 500);
+      if (!name || !text) return jsonOut_({ ok: false, error: "Name and review required" });
+      rev.appendRow([name, role, text, new Date().toISOString()]);
+      SpreadsheetApp.flush();
+      return jsonOut_({ ok: true, type: "review" });
+    }
+
     const tracker = ss.getSheetByName("Tracker");
     const rowNum = Number(body.row);
     if (!tracker || !rowNum || rowNum < 2) {
@@ -532,11 +553,22 @@ function getSheetJsonResponse_() {
     mins: Number(r[7]) || 0
   }));
 
+  const revSheet = ss.getSheetByName("Reviews");
+  let reviews = [];
+  if (revSheet && revSheet.getLastRow() >= 2) {
+    const revVals = revSheet.getRange(2, 1, revSheet.getLastRow() - 1, 4).getValues();
+    reviews = revVals
+      .filter(r => r[0] && r[2])
+      .map(r => ({ name: String(r[0]), role: String(r[1] || ""), text: String(r[2]), timestamp: String(r[3] || "") }))
+      .reverse();
+  }
+
   return jsonOut_({
     ok: true,
     updatedAt: new Date().toISOString(),
     spreadsheetUrl: ss.getUrl(),
-    items
+    items,
+    reviews
   });
 }
 

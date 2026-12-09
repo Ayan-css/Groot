@@ -2,6 +2,7 @@ const SUBJECTS = ["DSA", "OOPS", "Operating System", "Computer Networks", "LLD",
 const PAGE_SIZE = 50;
 
 let allItems = [];
+let allReviews = [];
 let freeUrlMap = {};
 let activeSubject = "ALL";
 let activeView = "overview";
@@ -11,6 +12,7 @@ let spreadsheetUrl = "";
 
 const storageKey = "study_personal_os_config_v1";
 const localStateKey = "study_personal_os_local_v1";
+const localReviewsKey = "study_personal_os_reviews_v1";
 const queueKey = "study_personal_os_sync_queue_v1";
 
 function getConfig() {
@@ -116,6 +118,7 @@ async function loadData(silent = false) {
       const data = await res.json();
       if (data.ok && Array.isArray(data.items)) {
         allItems = data.items.map(it => ({ ...it, freeUrl: it.freeUrl || freeUrlMap[it.row] || "" }));
+        allReviews = Array.isArray(data.reviews) ? data.reviews : [];
         spreadsheetUrl = data.spreadsheetUrl || "";
         updateOpenSheetBtn(spreadsheetUrl);
         badge.textContent = `Live 2-way Sync • ${allItems.length} topics`;
@@ -153,6 +156,7 @@ async function loadData(silent = false) {
     status: saved[it.row]?.status ?? it.status,
     notes: saved[it.row]?.notes ?? it.notes
   }));
+  allReviews = JSON.parse(localStorage.getItem(localReviewsKey) || "[]");
   badge.textContent = `Local Mode • ${allItems.length} topics ready`;
   renderAll();
 }
@@ -528,8 +532,28 @@ function switchView(name) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function renderReviews() {
+  const grid = document.getElementById("reviewsGrid");
+  if (!allReviews.length) {
+    grid.innerHTML = `
+      <div class="card" style="grid-column: 1 / -1;">
+        <p class="t-body t-muted">No reviews yet. Submit your feedback below and it will appear here.</p>
+      </div>
+    `;
+    return;
+  }
+  const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  grid.innerHTML = allReviews.map(r => `
+    <div class="card card-muted">
+      <p class="t-body">“${esc(r.text)}”</p>
+      <span class="t-body" style="font-weight:600;">${esc(r.name)}${r.role ? ` — ${esc(r.role)}` : ""}</span>
+    </div>
+  `).join("");
+}
+
 function renderAll() {
   renderChips();
+  renderReviews();
   renderKpis();
   renderUpNext();
   renderCharts();
@@ -614,6 +638,37 @@ function init() {
     loadData();
   };
   document.getElementById("refreshBtn").onclick = () => loadData();
+
+  document.getElementById("reviewForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("revName").value.trim();
+    const role = document.getElementById("revRole").value.trim();
+    const text = document.getElementById("revText").value.trim();
+    if (!name || !text) return;
+
+    const review = { name, role, text, timestamp: new Date().toISOString() };
+    const cfg = getConfig();
+    if (cfg.url && cfg.url.includes("script.google.com")) {
+      try {
+        await fetch(cfg.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ type: "review", name, role, text })
+        });
+        showToast("Review saved to Google Sheet");
+      } catch {
+        showToast("Offline — review saved locally");
+      }
+    } else {
+      const local = JSON.parse(localStorage.getItem(localReviewsKey) || "[]");
+      local.unshift(review);
+      localStorage.setItem(localReviewsKey, JSON.stringify(local));
+      showToast("Review saved locally");
+    }
+    allReviews.unshift(review);
+    renderReviews();
+    e.target.reset();
+  };
 
   setInterval(() => loadData(true), 30000);
   window.addEventListener("focus", () => loadData(true));
