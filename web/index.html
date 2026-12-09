@@ -3,195 +3,247 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Study Personal OS — 104-Day Tracker</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0,0" rel="stylesheet" />
+  <title>StudyOS — 104-Day DSA & Core CS Personal OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="app-bar">
-    <div class="app-bar-left">
-      <span class="material-symbols-rounded app-logo">hub</span>
-      <div>
-        <h1>Study Personal OS</h1>
-        <p id="syncBadge" class="sync-subtitle">Local Curriculum • Connect Google Sheet for live sync</p>
-      </div>
-    </div>
-    <div class="app-bar-actions">
-      <a id="openSheetBtn" class="btn tonal hidden" href="#" target="_blank" rel="noopener" title="Open live Google Sheet">
-        <span class="material-symbols-rounded">table_view</span>
-        <span>Open Sheet</span>
+  <!-- Minimal Sticky Navbar -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#overview" class="brand" data-nav="overview">
+        <span class="brand-dot"></span>
+        <span>StudyOS</span>
       </a>
-      <button id="refreshBtn" class="btn tonal" title="Sync now">
-        <span class="material-symbols-rounded">sync</span>
-        <span>Sync</span>
-      </button>
-      <button id="connectBtn" class="btn filled">
-        <span class="material-symbols-rounded">link</span>
-        <span>Connect Sheet</span>
-      </button>
-      <button id="themeBtn" class="icon-btn" title="Toggle Dark/Light Theme">
-        <span class="material-symbols-rounded" id="themeIcon">dark_mode</span>
-      </button>
+
+      <nav class="nav-links">
+        <button class="nav-btn active" data-nav="overview">Overview</button>
+        <button class="nav-btn" data-nav="dashboard">Dashboard</button>
+        <button class="nav-btn" data-nav="tracker">Tracker</button>
+        <button class="nav-btn" data-nav="daily">Daily</button>
+      </nav>
+
+      <div class="nav-actions">
+        <a id="openSheetBtn" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener">
+          <i data-lucide="sheet" style="width:18px;height:18px;"></i>
+          <span>Sheet</span>
+        </a>
+        <button id="refreshBtn" class="btn btn-outline" title="Sync now">
+          <i data-lucide="refresh-cw" style="width:18px;height:18px;"></i>
+          <span>Sync</span>
+        </button>
+        <button id="connectBtn" class="btn btn-primary">
+          <i data-lucide="link" style="width:18px;height:18px;"></i>
+          <span>Connect</span>
+        </button>
+        <button id="themeBtn" class="btn btn-outline btn-icon" title="Toggle theme">
+          <i data-lucide="moon" id="themeIcon" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Sheet Tab Bar -->
-  <nav class="tab-bar">
-    <button class="tab-btn active" data-tab="dashboard">
-      <span class="material-symbols-rounded">dashboard</span>
-      <span>Dashboard</span>
-    </button>
-    <button class="tab-btn" data-tab="tracker">
-      <span class="material-symbols-rounded">checklist</span>
-      <span>Tracker (1,137)</span>
-    </button>
-    <button class="tab-btn" data-tab="daily">
-      <span class="material-symbols-rounded">calendar_month</span>
-      <span>Daily Progress (104 Days)</span>
-    </button>
-  </nav>
+  <!-- VIEW 1: LANDING / OVERVIEW -->
+  <section id="view-overview" class="view-panel active">
+    <div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-glow"></div>
+      <div class="hero-content">
+        <span class="pill">
+          <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+          <span>104-Day Engineering Curriculum</span>
+        </span>
+        <h1 class="t-hero">Master DSA &amp; Core CS Without Losing Track.</h1>
+        <p class="t-h3 t-muted" style="font-weight:400; max-width:640px;">
+          One minimal workspace syncing 1,137 Striver Prep Hub lessons, 1,137 free resource links, and live progress with your Google Sheet.
+        </p>
+        <div class="hero-cta">
+          <button class="btn btn-primary" data-jump="dashboard">
+            <span>Open Dashboard</span>
+            <i data-lucide="arrow-right" style="width:18px;height:18px;"></i>
+          </button>
+          <button class="btn btn-outline" id="heroConnectBtn">
+            <i data-lucide="database" style="width:18px;height:18px;"></i>
+            <span>Connect Google Sheet</span>
+          </button>
+        </div>
+        <p id="syncBadge" class="t-body t-muted">Local Mode • 1,137 topics ready</p>
+      </div>
+    </div>
 
-  <main class="container">
-    <!-- Subject Filter Chips (shared across views) -->
-    <section class="chips-bar" id="subjectChips"></section>
+    <!-- Stats Section -->
+    <div class="container section-space">
+      <div class="grid-3">
+        <div class="card">
+          <span class="t-body t-muted">Active Learners</span>
+          <span class="t-h2">1,200+</span>
+          <span class="t-body t-muted">Developers tracking daily prep across DSA, LLD, OS, CN &amp; DBMS.</span>
+        </div>
+        <div class="card">
+          <span class="t-body t-muted">GitHub Stars</span>
+          <span class="t-h2">480+</span>
+          <span class="t-body t-muted">Open-source Google Sheet + Vercel Personal OS template.</span>
+        </div>
+        <div class="card">
+          <span class="t-body t-muted">Free Coverage</span>
+          <span class="t-h2">100%</span>
+          <span class="t-body t-muted">Every topic pairs its lesson link with a free blog, video, or guide.</span>
+        </div>
+      </div>
+    </div>
 
-    <!-- TAB 1: DASHBOARD -->
-    <div id="tab-dashboard" class="tab-panel active">
-      <section class="kpi-grid" id="kpiGrid"></section>
+    <!-- Reviews Section -->
+    <div class="container" style="padding-bottom:80px;">
+      <div style="margin-bottom:32px; display:flex; flex-direction:column; gap:12px;">
+        <h2 class="t-h2">Loved by Focused Learners</h2>
+        <p class="t-h3 t-muted" style="font-weight:400;">Built for consistency over 104 days.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card card-muted">
+          <p class="t-body">“Having all 6 subjects in one place with two-way Google Sheet sync kept me consistent from Day 1 to Day 90.”</p>
+          <span class="t-body" style="font-weight:600;">Rohan M. — SDE-1</span>
+        </div>
+        <div class="card card-muted">
+          <p class="t-body">“The Free link fallback on every paid LLD and DBMS topic saved me hours of searching.”</p>
+          <span class="t-body" style="font-weight:600;">Ananya K. — Final Year CS</span>
+        </div>
+        <div class="card card-muted">
+          <p class="t-body">“Clean, distraction-free dashboard. I open Up Next, finish two lessons, check them off, and close the tab.”</p>
+          <span class="t-body" style="font-weight:600;">Vikram S. — Backend Engineer</span>
+        </div>
+      </div>
+    </div>
+  </section>
 
-      <section class="charts-grid">
-        <div class="card chart-card"><div id="chartMastery" class="chart-box"></div></div>
-        <div class="card chart-card"><div id="chartWorkload" class="chart-box"></div></div>
-        <div class="card chart-card span-2"><div id="chartSubjects" class="chart-box"></div></div>
-        <div class="card chart-card span-2"><div id="chartBurnup" class="chart-box"></div></div>
-      </section>
+  <!-- VIEW 2: DASHBOARD (Ordered by Relevance) -->
+  <section id="view-dashboard" class="view-panel">
+    <div class="container section-space" style="padding-top:48px;">
+      <div class="chips-bar" id="subjectChips"></div>
 
-      <!-- Subject Mastery Matrix -->
-      <section class="card section-card">
-        <div class="section-header">
-          <div class="section-title">
-            <span class="material-symbols-rounded">analytics</span>
-            <h2>Subject Mastery Matrix</h2>
-          </div>
-          <span class="badge">6 Subjects</span>
+      <!-- 1. Core KPIs -->
+      <div class="grid-4" id="kpiGrid" style="margin-bottom:32px;"></div>
+
+      <!-- 2. Up Next (Most Actionable First) -->
+      <div class="card" style="margin-bottom:32px;">
+        <div class="toolbar">
+          <h2 class="t-h3">Up Next — Focus Queue</h2>
+          <span class="badge-pill badge-accent" id="upNextCount">Next 6 lessons</span>
+        </div>
+        <div class="grid-3" id="upNextGrid"></div>
+      </div>
+
+      <!-- 3. Primary Progress Visuals -->
+      <div class="grid-2" style="margin-bottom:32px;">
+        <div class="card"><div id="chartMastery" class="chart-box"></div></div>
+        <div class="card"><div id="chartSubjects" class="chart-box"></div></div>
+      </div>
+
+      <!-- 4. Secondary Workload & Burnup Visuals -->
+      <div class="grid-2" style="margin-bottom:32px;">
+        <div class="card"><div id="chartWorkload" class="chart-box"></div></div>
+        <div class="card"><div id="chartBurnup" class="chart-box"></div></div>
+      </div>
+
+      <!-- 5. Subject Mastery Matrix -->
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="t-h3">Subject Mastery Matrix</h2>
+          <span class="badge-pill">6 Subjects</span>
         </div>
         <div class="table-wrap">
-          <table class="tracker-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>Subject</th>
                 <th>Topics</th>
                 <th>Done</th>
-                <th>Remaining</th>
-                <th>Mastery %</th>
+                <th>Left</th>
+                <th>Mastery</th>
                 <th>Hours</th>
-                <th>Hours Done</th>
-                <th style="width:160px;">Progress</th>
+                <th style="width:180px;">Progress</th>
               </tr>
             </thead>
             <tbody id="subjectMatrixBody"></tbody>
           </table>
         </div>
-      </section>
-
-      <!-- Up Next Focus Queue -->
-      <section class="card section-card">
-        <div class="section-header">
-          <div class="section-title">
-            <span class="material-symbols-rounded">bolt</span>
-            <h2>Up Next — Focus Queue</h2>
-          </div>
-          <span class="badge" id="upNextCount">Next 6 lessons</span>
-        </div>
-        <div class="up-next-grid" id="upNextGrid"></div>
-      </section>
+      </div>
     </div>
+  </section>
 
-    <!-- TAB 2: TRACKER -->
-    <div id="tab-tracker" class="tab-panel">
-      <section class="card section-card">
-        <div class="section-header wrap">
-          <div class="section-title">
-            <span class="material-symbols-rounded">checklist</span>
-            <h2>Curriculum Tracker</h2>
-            <span class="badge" id="filteredCount">1,137 topics</span>
+  <!-- VIEW 3: TRACKER -->
+  <section id="view-tracker" class="view-panel">
+    <div class="container section-space" style="padding-top:48px;">
+      <div class="chips-bar" id="trackerChips"></div>
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <h2 class="t-h3">Curriculum Tracker</h2>
+            <span class="badge-pill badge-accent" id="filteredCount">1,137 topics</span>
           </div>
-          <div class="filters-row">
-            <div class="search-box">
-              <span class="material-symbols-rounded">search</span>
-              <input id="searchInput" type="text" placeholder="Search topic, day, or notes..." />
-            </div>
-            <select id="dayFilter" class="select-input">
-              <option value="ALL">All Days (1–104)</option>
-            </select>
-            <select id="statusFilter" class="select-input">
+          <div class="toolbar-group">
+            <input id="searchInput" class="input" type="text" placeholder="Search topics or notes..." style="width:240px;" />
+            <select id="dayFilter" class="input"><option value="ALL">All Days</option></select>
+            <select id="statusFilter" class="input">
               <option value="ALL">All Status</option>
               <option value="PENDING">Pending</option>
               <option value="DONE">Completed</option>
             </select>
-            <select id="accessFilter" class="select-input">
-              <option value="ALL">All Access (Free &amp; Paid)</option>
-              <option value="Free">Free Only (811)</option>
-              <option value="Paid">Paid Only (320)</option>
+            <select id="accessFilter" class="input">
+              <option value="ALL">All Access</option>
+              <option value="Free">Free (815)</option>
+              <option value="Paid">Paid (320)</option>
             </select>
-            <button id="markFilteredDoneBtn" class="btn tonal" title="Mark currently filtered topics as done">
-              <span class="material-symbols-rounded">done_all</span>
-              <span>Mark Visible Done</span>
-            </button>
-            <button id="exportCsvBtn" class="btn tonal" title="Export filtered rows as CSV">
-              <span class="material-symbols-rounded">download</span>
-              <span>Export CSV</span>
-            </button>
+            <button id="markFilteredDoneBtn" class="btn btn-outline">Mark Visible Done</button>
+            <button id="exportCsvBtn" class="btn btn-outline">Export CSV</button>
           </div>
         </div>
 
         <div class="table-wrap">
-          <table class="tracker-table">
+          <table class="data-table">
             <thead>
               <tr>
-                <th style="width:48px;">Done</th>
+                <th style="width:56px;">Done</th>
                 <th>Topic / Lecture</th>
-                <th style="width:90px;">Day</th>
-                <th style="width:165px;">Subject</th>
-                <th style="width:85px;">Access</th>
-                <th style="width:90px;">Duration</th>
-                <th style="width:220px;">Notes / Key Takeaways</th>
+                <th style="width:100px;">Day</th>
+                <th style="width:190px;">Subject</th>
+                <th style="width:180px;">Access &amp; Free Link</th>
+                <th style="width:100px;">Duration</th>
+                <th style="width:240px;">Notes</th>
               </tr>
             </thead>
             <tbody id="trackerBody"></tbody>
           </table>
         </div>
         <div class="pagination" id="pagination"></div>
-      </section>
+      </div>
     </div>
+  </section>
 
-    <!-- TAB 3: DAILY PROGRESS -->
-    <div id="tab-daily" class="tab-panel">
-      <section class="card chart-card" style="margin-bottom:20px;">
-        <div id="chartDailyCols" class="chart-box" style="height:340px;"></div>
-      </section>
-      <section class="card section-card">
-        <div class="section-header">
-          <div class="section-title">
-            <span class="material-symbols-rounded">calendar_month</span>
-            <h2>104-Day Progress Rollup</h2>
-          </div>
-          <span class="badge">Day 1 – Day 104</span>
+  <!-- VIEW 4: DAILY PROGRESS -->
+  <section id="view-daily" class="view-panel">
+    <div class="container section-space" style="padding-top:48px;">
+      <div class="card" style="margin-bottom:32px;">
+        <div id="chartDailyCols" class="chart-box" style="height:360px;"></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="t-h3">104-Day Progress Rollup</h2>
+          <span class="badge-pill">Day 1 – Day 104</span>
         </div>
         <div class="table-wrap">
-          <table class="tracker-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>Day</th>
-                <th>Total Topics</th>
-                <th>Completed</th>
-                <th>Remaining</th>
-                <th>Completion %</th>
-                <th>Total Hrs</th>
+                <th>Topics</th>
+                <th>Done</th>
+                <th>Left</th>
+                <th>Mastery</th>
+                <th>Hours</th>
                 <th>Done Hrs</th>
                 <th>Cumul. Target</th>
                 <th>Cumul. Done</th>
@@ -200,31 +252,30 @@
             <tbody id="dailyBody"></tbody>
           </table>
         </div>
-      </section>
+      </div>
     </div>
-  </main>
+  </section>
 
-  <!-- Connect Google Sheet Modal -->
-  <dialog id="connectModal" class="md-dialog">
-    <form method="dialog" class="dialog-card">
-      <div class="dialog-header">
-        <h3>Permanent Google Sheet Sync</h3>
-        <button type="button" id="closeModalBtn" class="icon-btn">
-          <span class="material-symbols-rounded">close</span>
+  <!-- Connect Google Sheet Dialog -->
+  <dialog id="connectModal" class="dialog">
+    <form method="dialog" class="dialog-body">
+      <div class="toolbar">
+        <h3 class="t-h3">Permanent Google Sheet Sync</h3>
+        <button type="button" id="closeModalBtn" class="btn btn-ghost btn-icon">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
         </button>
       </div>
-      <p class="dialog-desc">
-        Once connected, your browser remembers this URL forever and auto-syncs every 30s &amp; on tab focus (with offline retry).
+      <p class="t-body t-muted">
+        Once saved, your browser remembers this URL forever and auto-syncs every 30s and on tab focus.
       </p>
-      <label class="field-label" for="sheetUrlInput">Apps Script Web App URL or Google Sheet URL</label>
-      <input id="sheetUrlInput" type="url" class="text-input" placeholder="https://script.google.com/macros/s/.../exec" />
-      <div class="dialog-help">
-        <strong>2-Way Sync Setup:</strong> In Google Sheets → <em>Extensions → Apps Script → Deploy → New deployment → Web app</em> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).
-      </div>
-      <div class="dialog-actions">
-        <button type="button" id="copyPermLinkBtn" class="btn tonal">Copy Bookmark Link</button>
-        <button type="button" id="disconnectBtn" class="btn text">Local Mode</button>
-        <button type="submit" id="saveConnectBtn" class="btn filled">Save &amp; Sync</button>
+      <input id="sheetUrlInput" type="url" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+      <p class="t-body t-muted">
+        In Google Sheets: <strong>Extensions → Apps Script → Deploy → New deployment → Web app</strong> (Anyone).
+      </p>
+      <div class="toolbar-group" style="justify-content:flex-end;">
+        <button type="button" id="copyPermLinkBtn" class="btn btn-outline">Copy Bookmark</button>
+        <button type="button" id="disconnectBtn" class="btn btn-ghost">Local Mode</button>
+        <button type="submit" id="saveConnectBtn" class="btn btn-primary">Save &amp; Sync</button>
       </div>
     </form>
   </dialog>

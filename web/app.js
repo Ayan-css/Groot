@@ -1,11 +1,10 @@
 const SUBJECTS = ["DSA", "OOPS", "Operating System", "Computer Networks", "LLD", "DBMS"];
-const PALETTE = ["#1A73E8", "#9334E6", "#00897B", "#F9AB00", "#E53935", "#3949AB"];
 const PAGE_SIZE = 50;
 
 let allItems = [];
 let freeUrlMap = {};
 let activeSubject = "ALL";
-let activeTab = "dashboard";
+let activeView = "overview";
 let currentPage = 1;
 let charts = {};
 let spreadsheetUrl = "";
@@ -90,12 +89,8 @@ async function flushQueue() {
 
 function updateOpenSheetBtn(url) {
   const btn = document.getElementById("openSheetBtn");
-  if (url) {
-    btn.href = url;
-    btn.classList.remove("hidden");
-  } else {
-    btn.classList.add("hidden");
-  }
+  if (url) { btn.href = url; btn.classList.remove("hidden"); }
+  else { btn.classList.add("hidden"); }
 }
 
 async function ensureFreeUrlMap() {
@@ -123,20 +118,19 @@ async function loadData(silent = false) {
         allItems = data.items.map(it => ({ ...it, freeUrl: it.freeUrl || freeUrlMap[it.row] || "" }));
         spreadsheetUrl = data.spreadsheetUrl || "";
         updateOpenSheetBtn(spreadsheetUrl);
-        badge.textContent = `Live 2-way Sync • ${allItems.length} topics • Auto-syncing`;
+        badge.textContent = `Live 2-way Sync • ${allItems.length} topics`;
         renderAll();
         return;
       }
     } catch (err) {
       console.error(err);
-      if (!silent) showToast("Apps Script sync failed — using local fallback");
+      if (!silent) showToast("Sheet sync failed — using local mode");
     }
   } else if (cfg.url && cfg.url.includes("docs.google.com/spreadsheets/d/")) {
     try {
       const m = cfg.url.match(/\/d\/([a-zA-Z0-9-_]+)/);
       if (m) {
         updateOpenSheetBtn(cfg.url);
-        if (!silent) badge.textContent = "Syncing from Google Sheet...";
         const csvUrl = `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&sheet=Tracker`;
         const res = await fetch(csvUrl);
         const text = await res.text();
@@ -147,7 +141,6 @@ async function loadData(silent = false) {
       }
     } catch (err) {
       console.error(err);
-      if (!silent) showToast("Public Sheet sync failed — using local fallback");
     }
   }
 
@@ -160,7 +153,7 @@ async function loadData(silent = false) {
     status: saved[it.row]?.status ?? it.status,
     notes: saved[it.row]?.notes ?? it.notes
   }));
-  badge.textContent = `Local Mode (${allItems.length} topics) • Click "Connect Sheet" for live sync`;
+  badge.textContent = `Local Mode • ${allItems.length} topics ready`;
   renderAll();
 }
 
@@ -181,7 +174,7 @@ async function persistChange(item, patch, quiet = false) {
       const q = JSON.parse(localStorage.getItem(queueKey) || "[]");
       q.push(job);
       localStorage.setItem(queueKey, JSON.stringify(q));
-      if (!quiet) showToast("Offline — queued for auto-sync");
+      if (!quiet) showToast("Offline — queued for sync");
     }
   } else {
     const saved = JSON.parse(localStorage.getItem(localStateKey) || "{}");
@@ -197,19 +190,23 @@ async function persistChange(item, patch, quiet = false) {
 }
 
 function renderChips() {
-  const container = document.getElementById("subjectChips");
   const list = ["ALL", ...SUBJECTS];
-  container.innerHTML = list.map(s => `
+  const html = list.map(s => `
     <button class="chip ${activeSubject === s ? "active" : ""}" data-subj="${s}">
       ${s === "ALL" ? "All Subjects" : s}
     </button>
   `).join("");
-  container.querySelectorAll(".chip").forEach(btn => {
-    btn.onclick = () => {
-      activeSubject = btn.dataset.subj;
-      currentPage = 1;
-      renderAll();
-    };
+
+  ["subjectChips", "trackerChips"].forEach(id => {
+    const el = document.getElementById(id);
+    el.innerHTML = html;
+    el.querySelectorAll(".chip").forEach(btn => {
+      btn.onclick = () => {
+        activeSubject = btn.dataset.subj;
+        currentPage = 1;
+        renderAll();
+      };
+    });
   });
 }
 
@@ -223,30 +220,28 @@ function renderKpis() {
   const minsDone = list.filter(x => x.status).reduce((a, b) => a + b.mins, 0);
 
   const cards = [
-    ["Overall Mastery", `${pct}%`, activeSubject === "ALL" ? "Combined 6 subjects" : activeSubject],
-    ["Topics Completed", `${done} / ${total}`, `${rem} remaining`],
-    ["Hours Completed", `${(minsDone / 60).toFixed(1)}h`, `of ${(minsTotal / 60).toFixed(1)}h total`],
-    ["Hours Remaining", `${((minsTotal - minsDone) / 60).toFixed(1)}h`, "104-day study plan"]
+    ["Mastery", `${pct}%`, `${done} of ${total} topics`],
+    ["Remaining", `${rem}`, "topics left"],
+    ["Hours Done", `${(minsDone / 60).toFixed(1)}h`, `of ${(minsTotal / 60).toFixed(1)}h total`],
+    ["Hours Left", `${((minsTotal - minsDone) / 60).toFixed(1)}h`, "across 104 days"]
   ];
 
   document.getElementById("kpiGrid").innerHTML = cards.map(([l, v, sub]) => `
-    <div class="card kpi-card">
-      <div class="kpi-label">${l}</div>
-      <div class="kpi-val">${v}</div>
-      <div class="kpi-sub">${sub}</div>
+    <div class="card">
+      <span class="t-body t-muted">${l}</span>
+      <span class="t-h2">${v}</span>
+      <span class="t-body t-muted">${sub}</span>
     </div>
   `).join("");
 }
 
 function renderSubjectMatrix() {
-  const tbody = document.getElementById("subjectMatrixBody");
-  tbody.innerHTML = SUBJECTS.map((s, idx) => {
+  document.getElementById("subjectMatrixBody").innerHTML = SUBJECTS.map(s => {
     const rows = allItems.filter(x => x.subject === s);
     const done = rows.filter(x => x.status).length;
     const rem = rows.length - done;
     const pct = rows.length ? (done / rows.length) * 100 : 0;
     const hrs = rows.reduce((a, b) => a + b.mins, 0) / 60;
-    const hrsDone = rows.filter(x => x.status).reduce((a, b) => a + b.mins, 0) / 60;
     return `
       <tr>
         <td><strong>${s}</strong></td>
@@ -255,10 +250,9 @@ function renderSubjectMatrix() {
         <td>${rem}</td>
         <td><strong>${pct.toFixed(1)}%</strong></td>
         <td>${hrs.toFixed(1)}h</td>
-        <td>${hrsDone.toFixed(1)}h</td>
         <td>
           <div class="prog-track">
-            <div class="prog-fill" style="width:${pct.toFixed(1)}%;background:${PALETTE[idx]};"></div>
+            <div class="prog-fill" style="width:${pct.toFixed(1)}%;"></div>
           </div>
         </td>
       </tr>
@@ -269,11 +263,10 @@ function renderSubjectMatrix() {
 function getThemeColors() {
   const dark = document.documentElement.getAttribute("data-theme") === "dark";
   return {
-    text: dark ? "#E8EAED" : "#202124",
-    muted: dark ? "#9AA0A6" : "#5F6368",
-    remTrack: dark ? "#3C4043" : "#E8EAED",
-    green: dark ? "#81C995" : "#1E8E3E",
-    blue: dark ? "#8AB4F8" : "#1A73E8"
+    fg: dark ? "#FFFFFF" : "#09090B",
+    muted: dark ? "rgba(255,255,255,0.68)" : "rgba(9,9,11,0.65)",
+    track: dark ? "rgba(255,255,255,0.12)" : "rgba(9,9,11,0.08)",
+    accent: dark ? "#3B82F6" : "#2563EB"
   };
 }
 
@@ -298,15 +291,10 @@ function computeDailyStats(scope) {
     ct += hrsT;
     cd += hrsD;
     rows.push({
-      day: k,
-      total: m.total,
-      done: m.done,
-      rem: m.total - m.done,
+      day: k, total: m.total, done: m.done, rem: m.total - m.done,
       pct: m.total ? (m.done / m.total) * 100 : 0,
-      hrsTotal: Math.round(hrsT * 10) / 10,
-      hrsDone: Math.round(hrsD * 10) / 10,
-      cumTarget: Math.round(ct * 10) / 10,
-      cumDone: Math.round(cd * 10) / 10
+      hrsTotal: Math.round(hrsT * 10) / 10, hrsDone: Math.round(hrsD * 10) / 10,
+      cumTarget: Math.round(ct * 10) / 10, cumDone: Math.round(cd * 10) / 10
     });
   }
   return rows;
@@ -319,17 +307,16 @@ function renderCharts() {
   const rem = scope.length - done;
 
   charts.mastery.setOption({
-    title: { text: "Mastery Progress", left: "center", textStyle: { color: tc.text, fontSize: 15 } },
-    tooltip: { trigger: "item", formatter: "{b}: {c} topics ({d}%)" },
-    legend: { bottom: 0, textStyle: { color: tc.muted } },
+    title: { text: "Overall Mastery", left: "left", textStyle: { color: tc.fg, fontSize: 20, fontWeight: 600 } },
+    tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
+    legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 16 } },
     animationDuration: 900,
-    animationEasing: "cubicOut",
     series: [{
-      type: "pie", radius: ["55%", "78%"], padAngle: 3, itemStyle: { borderRadius: 8 },
-      label: { color: tc.text, formatter: "{d}%" },
+      type: "pie", radius: ["56%", "78%"], padAngle: 3, itemStyle: { borderRadius: 8 },
+      label: { color: tc.fg, fontSize: 16, formatter: "{d}%" },
       data: [
-        { value: done, name: "Completed", itemStyle: { color: tc.green } },
-        { value: rem, name: "Remaining", itemStyle: { color: tc.remTrack } }
+        { value: done, name: "Done", itemStyle: { color: tc.accent } },
+        { value: rem, name: "Left", itemStyle: { color: tc.track } }
       ]
     }]
   });
@@ -344,66 +331,66 @@ function renderCharts() {
     };
   });
 
+  charts.subjects.setOption({
+    title: { text: "Subject Progress", left: "left", textStyle: { color: tc.fg, fontSize: 20, fontWeight: 600 } },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    legend: { right: 0, textStyle: { color: tc.muted, fontSize: 16 } },
+    grid: { left: 170, right: 20, top: 56, bottom: 28 },
+    animationDuration: 900,
+    xAxis: { type: "value", axisLabel: { color: tc.muted, fontSize: 16 } },
+    yAxis: { type: "category", data: subjStats.map(s => s.name), axisLabel: { color: tc.fg, fontSize: 16 } },
+    series: [
+      { name: "Done", type: "bar", stack: "t", barWidth: 18, itemStyle: { color: tc.accent, borderRadius: [0, 4, 4, 0] }, data: subjStats.map(s => s.done) },
+      { name: "Left", type: "bar", stack: "t", barWidth: 18, itemStyle: { color: tc.track, borderRadius: [0, 4, 4, 0] }, data: subjStats.map(s => s.rem) }
+    ]
+  });
+
   charts.workload.setOption({
-    title: { text: "Workload Hours by Subject", left: "center", textStyle: { color: tc.text, fontSize: 15 } },
-    tooltip: { trigger: "item", formatter: "{b}: {c} hrs ({d}%)" },
-    legend: { bottom: 0, type: "scroll", textStyle: { color: tc.muted } },
-    animationDuration: 1000,
-    animationEasing: "elasticOut",
+    title: { text: "Hours by Subject", left: "left", textStyle: { color: tc.fg, fontSize: 20, fontWeight: 600 } },
+    tooltip: { trigger: "item", formatter: "{b}: {c}h ({d}%)" },
+    legend: { bottom: 0, type: "scroll", textStyle: { color: tc.muted, fontSize: 16 } },
+    animationDuration: 900,
     series: [{
-      type: "pie", radius: ["44%", "74%"], padAngle: 2, itemStyle: { borderRadius: 6 },
-      label: { color: tc.text, formatter: "{d}%" },
+      type: "pie", radius: ["46%", "74%"], padAngle: 2, itemStyle: { borderRadius: 6 },
+      label: { color: tc.fg, fontSize: 16, formatter: "{d}%" },
       data: subjStats.map((s, i) => ({
         value: s.hrs, name: s.name,
-        itemStyle: { color: PALETTE[i], opacity: activeSubject === "ALL" || activeSubject === s.name ? 1 : 0.25 }
+        itemStyle: {
+          color: tc.accent,
+          opacity: activeSubject === "ALL" || activeSubject === s.name ? (1 - i * 0.13) : 0.15
+        }
       }))
     }]
   });
 
-  charts.subjects.setOption({
-    title: { text: "Subject Progress (Completed vs Remaining)", left: "left", textStyle: { color: tc.text, fontSize: 15 } },
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    legend: { right: 10, textStyle: { color: tc.muted } },
-    grid: { left: 140, right: 24, top: 45, bottom: 26 },
-    animationDuration: 900,
-    xAxis: { type: "value", axisLabel: { color: tc.muted } },
-    yAxis: { type: "category", data: subjStats.map(s => s.name), axisLabel: { color: tc.text } },
-    series: [
-      { name: "Completed", type: "bar", stack: "total", barWidth: 18, itemStyle: { color: tc.green, borderRadius: [0, 4, 4, 0] }, data: subjStats.map(s => s.done) },
-      { name: "Remaining", type: "bar", stack: "total", barWidth: 18, itemStyle: { color: tc.remTrack, borderRadius: [0, 4, 4, 0] }, data: subjStats.map(s => s.rem) }
-    ]
-  });
-
   const dailyRows = computeDailyStats(scope);
   charts.burnup.setOption({
-    title: { text: "Cumulative Hours Burnup (Day 1 – Day 104)", left: "left", textStyle: { color: tc.text, fontSize: 15 } },
+    title: { text: "104-Day Burnup (Hours)", left: "left", textStyle: { color: tc.fg, fontSize: 20, fontWeight: 600 } },
     tooltip: { trigger: "axis" },
-    legend: { right: 10, textStyle: { color: tc.muted } },
-    grid: { left: 50, right: 24, top: 45, bottom: 30 },
-    animationDuration: 1100,
-    xAxis: { type: "category", data: dailyRows.map(d => d.day), axisLabel: { color: tc.muted } },
-    yAxis: { type: "value", name: "Hours", axisLabel: { color: tc.muted } },
+    legend: { right: 0, textStyle: { color: tc.muted, fontSize: 16 } },
+    grid: { left: 56, right: 20, top: 56, bottom: 32 },
+    animationDuration: 1000,
+    xAxis: { type: "category", data: dailyRows.map(d => d.day), axisLabel: { color: tc.muted, fontSize: 16 } },
+    yAxis: { type: "value", axisLabel: { color: tc.muted, fontSize: 16 } },
     series: [
-      { name: "Target Hours", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: tc.blue }, areaStyle: { opacity: 0.16, color: tc.blue }, data: dailyRows.map(d => d.cumTarget) },
-      { name: "Completed Hours", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 3, color: tc.green }, areaStyle: { opacity: 0.25, color: tc.green }, data: dailyRows.map(d => d.cumDone) }
+      { name: "Target", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: tc.muted }, areaStyle: { opacity: 0.08, color: tc.fg }, data: dailyRows.map(d => d.cumTarget) },
+      { name: "Done", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 3, color: tc.accent }, areaStyle: { opacity: 0.22, color: tc.accent }, data: dailyRows.map(d => d.cumDone) }
     ]
   });
 
-  if (charts.dailyCols) {
-    charts.dailyCols.setOption({
-      title: { text: "Daily Topics — Completed vs Remaining (Day 1 – Day 104)", left: "left", textStyle: { color: tc.text, fontSize: 15 } },
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      legend: { right: 10, textStyle: { color: tc.muted } },
-      grid: { left: 45, right: 20, top: 45, bottom: 32 },
-      animationDuration: 900,
-      xAxis: { type: "category", data: dailyRows.map(d => d.day), axisLabel: { color: tc.muted } },
-      yAxis: { type: "value", axisLabel: { color: tc.muted } },
-      series: [
-        { name: "Completed", type: "bar", stack: "d", itemStyle: { color: tc.green }, data: dailyRows.map(d => d.done) },
-        { name: "Remaining", type: "bar", stack: "d", itemStyle: { color: tc.remTrack }, data: dailyRows.map(d => d.rem) }
-      ]
-    });
-  }
+  charts.dailyCols.setOption({
+    title: { text: "Daily Topics (Day 1 – Day 104)", left: "left", textStyle: { color: tc.fg, fontSize: 20, fontWeight: 600 } },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    legend: { right: 0, textStyle: { color: tc.muted, fontSize: 16 } },
+    grid: { left: 48, right: 20, top: 56, bottom: 32 },
+    animationDuration: 900,
+    xAxis: { type: "category", data: dailyRows.map(d => d.day), axisLabel: { color: tc.muted, fontSize: 16 } },
+    yAxis: { type: "value", axisLabel: { color: tc.muted, fontSize: 16 } },
+    series: [
+      { name: "Done", type: "bar", stack: "d", itemStyle: { color: tc.accent }, data: dailyRows.map(d => d.done) },
+      { name: "Left", type: "bar", stack: "d", itemStyle: { color: tc.track }, data: dailyRows.map(d => d.rem) }
+    ]
+  });
 }
 
 function renderDailyTab() {
@@ -424,11 +411,10 @@ function renderDailyTab() {
   `).join("");
 }
 
-function accessBadge(access, freeUrl) {
+function accessBadges(access, freeUrl) {
   const a = access || "Free";
-  const cls = a === "Paid" ? "access-paid" : (a === "Unknown" ? "access-unknown" : "access-free");
-  const freeBtn = freeUrl ? `<a class="free-link-pill" href="${freeUrl}" target="_blank" rel="noopener" title="Open free article / video">Free ↗</a>` : "";
-  return `<span class="access-pill ${cls}">${a}</span>${freeBtn}`;
+  const freeBtn = freeUrl ? `<a class="badge-pill badge-accent" href="${freeUrl}" target="_blank" rel="noopener">Free ↗</a>` : "";
+  return `<span class="badge-pill">${a}</span> ${freeBtn}`;
 }
 
 function renderUpNext() {
@@ -436,17 +422,20 @@ function renderUpNext() {
     .filter(x => !x.status)
     .slice(0, 6);
 
-  document.getElementById("upNextCount").textContent = pool.length ? `Next ${pool.length} lessons` : "All caught up!";
+  document.getElementById("upNextCount").textContent = pool.length ? `Next ${pool.length} lessons` : "All caught up";
   document.getElementById("upNextGrid").innerHTML = pool.map(it => `
-    <div class="up-next-item">
-      <div class="up-next-meta"><span>${it.day} • ${it.subject}</span><span>${accessBadge(it.access, it.freeUrl)} • ${it.duration}</span></div>
-      <a class="up-next-link" href="${it.link || '#'}" target="_blank" rel="noopener">${it.topic}</a>
-      <div class="up-next-actions">
-        <span>Open lesson ↗</span>
-        <button class="btn tonal" style="padding:4px 10px;font-size:11px;" data-done-row="${it.row}">Mark Done</button>
+    <div class="card card-muted" style="padding:24px;">
+      <div class="toolbar">
+        <span class="t-body t-muted">${it.day} • ${it.duration}</span>
+        ${accessBadges(it.access, it.freeUrl)}
+      </div>
+      <a class="topic-link t-h3" href="${it.link || '#'}" target="_blank" rel="noopener">${it.topic}</a>
+      <div class="toolbar" style="margin-top:auto;">
+        <span class="t-body t-muted">${it.subject}</span>
+        <button class="btn btn-outline" data-done-row="${it.row}">Mark Done</button>
       </div>
     </div>
-  `).join("") || "<p style='color:var(--md-muted)'>No pending lessons in this view.</p>";
+  `).join("") || `<p class="t-body t-muted">No pending lessons in this view.</p>`;
 
   document.querySelectorAll("[data-done-row]").forEach(btn => {
     btn.onclick = () => {
@@ -482,11 +471,11 @@ function renderTable() {
   const tbody = document.getElementById("trackerBody");
   tbody.innerHTML = slice.map(it => `
     <tr class="${it.status ? "done-row" : ""}">
-      <td><input type="checkbox" ${it.status ? "checked" : ""} data-check-row="${it.row}" /></td>
+      <td><input class="checkbox-lg" type="checkbox" ${it.status ? "checked" : ""} data-check-row="${it.row}" /></td>
       <td><a class="topic-link" href="${it.link || '#'}" target="_blank" rel="noopener">${it.topic}</a></td>
       <td>${it.day}</td>
-      <td><span class="subj-pill">${it.subject}</span></td>
-      <td>${accessBadge(it.access, it.freeUrl)}</td>
+      <td><span class="badge-pill">${it.subject}</span></td>
+      <td>${accessBadges(it.access, it.freeUrl)}</td>
       <td>${it.duration}</td>
       <td><input class="notes-input" type="text" value="${(it.notes || "").replace(/"/g, "&quot;")}" placeholder="Add note..." data-note-row="${it.row}" /></td>
     </tr>
@@ -510,9 +499,9 @@ function renderTable() {
   });
 
   document.getElementById("pagination").innerHTML = `
-    <button class="btn tonal" ${currentPage <= 1 ? "disabled" : ""} id="prevPage">Prev</button>
-    <span style="font-size:13px;color:var(--md-muted)">Page ${currentPage} of ${totalPages}</span>
-    <button class="btn tonal" ${currentPage >= totalPages ? "disabled" : ""} id="nextPage">Next</button>
+    <button class="btn btn-outline" ${currentPage <= 1 ? "disabled" : ""} id="prevPage">Previous</button>
+    <span class="t-body t-muted">Page ${currentPage} of ${totalPages}</span>
+    <button class="btn btn-outline" ${currentPage >= totalPages ? "disabled" : ""} id="nextPage">Next</button>
   `;
   document.getElementById("prevPage").onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
   document.getElementById("nextPage").onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
@@ -520,9 +509,9 @@ function renderTable() {
 
 function exportFilteredCsv() {
   const rows = getFilteredItems();
-  const header = ["Topic / Lecture", "Day", "Subject", "Access", "Duration", "Status", "Notes", "Link"];
+  const header = ["Topic / Lecture", "Day", "Subject", "Access", "Free URL", "Duration", "Status", "Notes", "Lesson Link"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const csv = [header.join(","), ...rows.map(r => [r.topic, r.day, r.subject, r.access || "Free", r.duration, r.status, r.notes, r.link].map(esc).join(","))].join("\n");
+  const csv = [header.join(","), ...rows.map(r => [r.topic, r.day, r.subject, r.access || "Free", r.freeUrl || "", r.duration, r.status, r.notes, r.link].map(esc).join(","))].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -531,17 +520,27 @@ function exportFilteredCsv() {
   showToast(`Exported ${rows.length} rows`);
 }
 
+function switchView(name) {
+  activeView = name;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.nav === name));
+  document.querySelectorAll(".view-panel").forEach(p => p.classList.toggle("active", p.id === `view-${name}`));
+  setTimeout(() => Object.values(charts).forEach(c => c.resize()), 50);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function renderAll() {
   renderChips();
   renderKpis();
-  renderSubjectMatrix();
-  renderCharts();
   renderUpNext();
+  renderCharts();
+  renderSubjectMatrix();
   renderTable();
   renderDailyTab();
 }
 
 function init() {
+  if (window.lucide) lucide.createIcons();
+
   charts.mastery = echarts.init(document.getElementById("chartMastery"));
   charts.workload = echarts.init(document.getElementById("chartWorkload"));
   charts.subjects = echarts.init(document.getElementById("chartSubjects"));
@@ -549,14 +548,11 @@ function init() {
   charts.dailyCols = echarts.init(document.getElementById("chartDailyCols"));
   window.addEventListener("resize", () => Object.values(charts).forEach(c => c.resize()));
 
-  // Tab switching
-  document.querySelectorAll(".tab-btn").forEach(btn => {
-    btn.onclick = () => {
-      activeTab = btn.dataset.tab;
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${activeTab}`));
-      setTimeout(() => Object.values(charts).forEach(c => c.resize()), 50);
-    };
+  document.querySelectorAll("[data-nav]").forEach(el => {
+    el.onclick = (e) => { e.preventDefault(); switchView(el.dataset.nav); };
+  });
+  document.querySelectorAll("[data-jump]").forEach(el => {
+    el.onclick = () => switchView(el.dataset.jump);
   });
 
   const daySel = document.getElementById("dayFilter");
@@ -586,21 +582,20 @@ function init() {
     const cur = document.documentElement.getAttribute("data-theme");
     const next = cur === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    document.getElementById("themeIcon").textContent = next === "dark" ? "light_mode" : "dark_mode";
     renderCharts();
   };
 
   const modal = document.getElementById("connectModal");
-  document.getElementById("connectBtn").onclick = () => {
+  const openModal = () => {
     document.getElementById("sheetUrlInput").value = getConfig().url || "";
     modal.showModal();
   };
+  document.getElementById("connectBtn").onclick = openModal;
+  document.getElementById("heroConnectBtn").onclick = openModal;
   document.getElementById("closeModalBtn").onclick = () => modal.close();
   document.getElementById("disconnectBtn").onclick = () => {
     saveConfig({});
-    if (window.location.search.includes("api=")) {
-      history.replaceState({}, "", window.location.pathname);
-    }
+    if (window.location.search.includes("api=")) history.replaceState({}, "", window.location.pathname);
     modal.close();
     loadData();
   };
@@ -620,7 +615,6 @@ function init() {
   };
   document.getElementById("refreshBtn").onclick = () => loadData();
 
-  // Auto-sync forever every 30s & on tab focus
   setInterval(() => loadData(true), 30000);
   window.addEventListener("focus", () => loadData(true));
   window.addEventListener("online", () => flushQueue().then(() => loadData(true)));
