@@ -269,6 +269,18 @@ body {
 .access-paid { background: #fef7e0; color: #b06000; }
 [data-theme="dark"] .access-paid { background: #41331c; color: #fdd663; }
 .access-unknown { background: var(--md-surface-variant); color: var(--md-muted); }
+.free-link-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.free-link-pill:hover { text-decoration: underline; }
 .notes-input {
   width: 100%;
   border: 1px solid transparent;

@@ -3,6 +3,7 @@ const PALETTE = ["#1A73E8", "#9334E6", "#00897B", "#F9AB00", "#E53935", "#3949AB
 const PAGE_SIZE = 50;
 
 let allItems = [];
+let freeUrlMap = {};
 let activeSubject = "ALL";
 let activeTab = "dashboard";
 let currentPage = 1;
@@ -97,8 +98,18 @@ function updateOpenSheetBtn(url) {
   }
 }
 
+async function ensureFreeUrlMap() {
+  if (Object.keys(freeUrlMap).length) return;
+  try {
+    const res = await fetch("curriculum.json");
+    const base = await res.json();
+    base.items.forEach(it => { if (it.freeUrl) freeUrlMap[it.row] = it.freeUrl; });
+  } catch {}
+}
+
 async function loadData(silent = false) {
   await flushQueue();
+  await ensureFreeUrlMap();
   const cfg = getConfig();
   const badge = document.getElementById("syncBadge");
 
@@ -109,7 +120,7 @@ async function loadData(silent = false) {
       const res = await fetch(`${cfg.url}${sep}mode=json`);
       const data = await res.json();
       if (data.ok && Array.isArray(data.items)) {
-        allItems = data.items;
+        allItems = data.items.map(it => ({ ...it, freeUrl: it.freeUrl || freeUrlMap[it.row] || "" }));
         spreadsheetUrl = data.spreadsheetUrl || "";
         updateOpenSheetBtn(spreadsheetUrl);
         badge.textContent = `Live 2-way Sync • ${allItems.length} topics • Auto-syncing`;
@@ -129,7 +140,7 @@ async function loadData(silent = false) {
         const csvUrl = `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&sheet=Tracker`;
         const res = await fetch(csvUrl);
         const text = await res.text();
-        allItems = parseGvizCsv(text);
+        allItems = parseGvizCsv(text).map(it => ({ ...it, freeUrl: freeUrlMap[it.row] || "" }));
         badge.textContent = `Read-only Sheet Sync • ${allItems.length} topics`;
         renderAll();
         return;
@@ -413,10 +424,11 @@ function renderDailyTab() {
   `).join("");
 }
 
-function accessBadge(access) {
+function accessBadge(access, freeUrl) {
   const a = access || "Free";
   const cls = a === "Paid" ? "access-paid" : (a === "Unknown" ? "access-unknown" : "access-free");
-  return `<span class="access-pill ${cls}">${a}</span>`;
+  const freeBtn = freeUrl ? `<a class="free-link-pill" href="${freeUrl}" target="_blank" rel="noopener" title="Open free article / video">Free ↗</a>` : "";
+  return `<span class="access-pill ${cls}">${a}</span>${freeBtn}`;
 }
 
 function renderUpNext() {
@@ -427,7 +439,7 @@ function renderUpNext() {
   document.getElementById("upNextCount").textContent = pool.length ? `Next ${pool.length} lessons` : "All caught up!";
   document.getElementById("upNextGrid").innerHTML = pool.map(it => `
     <div class="up-next-item">
-      <div class="up-next-meta"><span>${it.day} • ${it.subject}</span><span>${accessBadge(it.access)} • ${it.duration}</span></div>
+      <div class="up-next-meta"><span>${it.day} • ${it.subject}</span><span>${accessBadge(it.access, it.freeUrl)} • ${it.duration}</span></div>
       <a class="up-next-link" href="${it.link || '#'}" target="_blank" rel="noopener">${it.topic}</a>
       <div class="up-next-actions">
         <span>Open lesson ↗</span>
@@ -474,7 +486,7 @@ function renderTable() {
       <td><a class="topic-link" href="${it.link || '#'}" target="_blank" rel="noopener">${it.topic}</a></td>
       <td>${it.day}</td>
       <td><span class="subj-pill">${it.subject}</span></td>
-      <td>${accessBadge(it.access)}</td>
+      <td>${accessBadge(it.access, it.freeUrl)}</td>
       <td>${it.duration}</td>
       <td><input class="notes-input" type="text" value="${(it.notes || "").replace(/"/g, "&quot;")}" placeholder="Add note..." data-note-row="${it.row}" /></td>
     </tr>
